@@ -1,0 +1,75 @@
+.dashboardContent {
+  display: flex;
+  flex-direction: column;
+  gap: 25px;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+
+.welcomeBanner {
+  background: #e8eff0;
+  border-radius: 12px;
+  padding: 30px;
+  position: relative;
+  overflow: hidden;
+}
+
+.welcomeBanner span {
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  color: #627b7e;
+  font-weight: 700;
+}
+
+.welcomeBanner h2 {
+  font-size: 21px;
+  margin-top: 12px;
+  color: #263b40;
+}
+
+.welcomeBanner p {
+  color: #74888a;
+  font-size: 12px;
+  margin-top: 9px;
+  max-width: 500px;
+  line-height: 1.6;
+}
+
+.bannerDecoration {
+  position: absolute;
+  right: 50px;
+  top: -5px;
+  font-size: 150px;
+  font-weight: 800;
+  color: rgba(40, 75, 80, 0.07);
+  pointer-events: none;
+}
+
+@media (max-width: 1100px) {
+  .statsGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 700px) {
+  .statsGrid {
+    gap: 10px;
+  }
+
+  .welcomeBanner {
+    padding: 22px;
+  }
+
+  .welcomeBanner h2 {
+    font-size: 19px;
+  }
+
+  .bannerDecoration {
+    right: 10px;
+    font-size: 100px;
+  }
+}
