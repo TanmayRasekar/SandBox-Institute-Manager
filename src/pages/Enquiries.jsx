@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   createEnquiry,
   updateEnquiry,
@@ -19,6 +19,9 @@ const Enquiries = ({
   setEnquiries,
   currentEmployee,
   onViewStudent,
+  onStatusChange,
+  updatingStatusId,
+  initialStatusFilter,
 }) => {
   const [search, setSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState("All Courses");
@@ -33,13 +36,12 @@ const Enquiries = ({
   const [notification, setNotification] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  const createHistoryEntry = (details) => ({
-    id: crypto.randomUUID(),
-    changedBy: currentEmployee.name,
-    changedById: currentEmployee.id,
-    changedAt: new Date().toISOString(),
-    ...details,
-  });
+  // Apply dashboard filter when opening the page
+  useEffect(() => {
+    setStatusFilter(initialStatusFilter || "All Statuses");
+    setSearch("");
+    setCourseFilter("All Courses");
+  }, [initialStatusFilter]);
 
   // NOTIFICATION
   const showNotification = (type, title, message) => {
@@ -78,80 +80,90 @@ const Enquiries = ({
 
   // CREATE / EDIT ENQUIRY
   const handleSaveEnquiry = async (formData) => {
+    const isEditing = Boolean(editingEnquiry);
+
     try {
-      if (editingEnquiry) {
+      if (isEditing) {
         // UPDATE EXISTING ENQUIRY
         const payload = {
           employeeId: currentEmployee.id,
           updates: {
             studentName: formData.name.trim(),
             age: formData.age ? Number(formData.age) : "",
-            phone: formData.phone.trim(),
+            phone: String(formData.phone ?? "").trim(),
             email: formData.email.trim(),
             course: formData.course,
             status: formData.status,
             followUpDetails: formData.remarks.trim(),
+            followUpDate: formData.followUpDate || "",
           },
         };
 
         await updateEnquiry(editingEnquiry.id, payload);
 
-        // Refresh data from Google Sheets
-        const apiData = await getAllData();
-        const normalizedData = normalizeData(apiData);
-
-        setEnquiries(normalizedData.enquiries);
+        closeForm();
 
         showNotification(
           "success",
           "Enquiry Updated Successfully",
           `${formData.name} details have been updated.`,
         );
+      } else {
+        // CREATE NEW ENQUIRY
+        const payload = {
+          studentName: formData.name.trim(),
+          age: formData.age ? Number(formData.age) : "",
+          phone: String(formData.phone ?? "").trim(),
+          email: formData.email.trim(),
+          course: formData.course,
+          status: formData.status,
+          totalFees: 0,
+          followUpDetails: formData.remarks.trim(),
+          followUpDate: formData.followUpDate || "",
+          receivedById: currentEmployee.id,
+        };
+
+        const result = await createEnquiry(payload);
+
+        const studentId =
+          result.data?.studentId || result.studentId || "Created successfully";
 
         closeForm();
-        return;
+
+        showNotification(
+          "success",
+          "Enquiry Created Successfully",
+          `Student ID: ${studentId}`,
+        );
       }
-
-      // CREATE NEW ENQUIRY
-      const payload = {
-        studentName: formData.name.trim(),
-        age: formData.age ? Number(formData.age) : "",
-        phone: formData.phone.trim(),
-        email: formData.email.trim(),
-        course: formData.course,
-        status: formData.status,
-        totalFees: 0,
-        followUpDetails: formData.remarks.trim(),
-        receivedById: currentEmployee.id,
-      };
-
-      const result = await createEnquiry(payload);
-
-      // Refresh data from Google Sheets
-      const apiData = await getAllData();
-      const normalizedData = normalizeData(apiData);
-
-      setEnquiries(normalizedData.enquiries);
-
-      const studentId =
-        result.data?.studentId || result.studentId || "Created successfully";
-
-      showNotification(
-        "success",
-        "Enquiry Created Successfully",
-        `Student ID: ${studentId}`,
-      );
-
-      closeForm();
     } catch (error) {
       console.error("Enquiry save failed:", error);
 
       showNotification(
         "error",
-        editingEnquiry
-          ? "Unable to Update Enquiry"
-          : "Unable to Create Enquiry",
-        error.message,
+        isEditing ? "Unable to Update Enquiry" : "Unable to Create Enquiry",
+        error.message || "Something went wrong.",
+      );
+
+      return;
+    }
+
+    // Refresh separately after successful save
+    try {
+      const apiData = await getAllData();
+      const normalizedData = normalizeData(apiData);
+
+      setEnquiries(normalizedData.enquiries);
+    } catch (refreshError) {
+      console.error(
+        "Enquiry saved successfully, but refreshing data failed:",
+        refreshError,
+      );
+
+      showNotification(
+        "error",
+        "Refresh Failed",
+        "The enquiry was saved, but the latest data could not be loaded. Please refresh the page.",
       );
     }
   };
@@ -168,56 +180,6 @@ const Enquiries = ({
     setEditingEnquiry(null);
   };
 
-  // UPDATE ENQUIRY STATUS
-  const handleStatusChange = async (studentId, newStatus) => {
-    const student = enquiries.find((item) => item.id === studentId);
-
-    if (!student || student.status === newStatus) return;
-
-    const previousStatus = student.status;
-
-    setEnquiries((prev) =>
-      prev.map((item) =>
-        item.id === studentId ? { ...item, status: newStatus } : item,
-      ),
-    );
-
-    try {
-      await updateEnquiry(studentId, {
-        employeeId: currentEmployee.id,
-        updates: {
-          status: newStatus,
-        },
-      });
-
-      const apiData = await getAllData();
-      const normalizedData = normalizeData(apiData);
-
-      setEnquiries(normalizedData.enquiries);
-
-      console.log("Status and history synchronized successfully.");
-    } catch (error) {
-      console.error("Status update failed:", error);
-
-      try {
-        const apiData = await getAllData();
-        const normalizedData = normalizeData(apiData);
-
-        setEnquiries(normalizedData.enquiries);
-      } catch (refreshError) {
-        console.error("Data refresh failed:", refreshError);
-
-        setEnquiries((prev) =>
-          prev.map((item) =>
-            item.id === studentId ? { ...item, status: previousStatus } : item,
-          ),
-        );
-      }
-
-      showNotification("error", "Status Update Failed", error.message);
-    }
-  };
-
   // DELETE ENQUIRY
   const handleDelete = (student) => {
     setDeletingEnquiry(student);
@@ -226,59 +188,55 @@ const Enquiries = ({
   const confirmDelete = async () => {
     if (!deletingEnquiry || isDeleting) return;
 
+    const student = deletingEnquiry;
+
     setIsDeleting(true);
 
     try {
-      await deleteEnquiry(deletingEnquiry.id, currentEmployee.id);
+      // Delete enquiry from Google Sheets
+      await deleteEnquiry(student.id, currentEmployee.id);
 
-      const apiData = await getAllData();
-      const normalizedData = normalizeData(apiData);
-
-      setEnquiries(normalizedData.enquiries);
+      setDeletingEnquiry(null);
 
       showNotification(
         "success",
         "Enquiry Deleted Successfully",
-        `${deletingEnquiry.name} has been deleted.`,
+        `${student.name} has been deleted.`,
       );
-
-      setDeletingEnquiry(null);
     } catch (error) {
       console.error("Enquiry deletion failed:", error);
 
-      showNotification("error", "Unable to Delete Enquiry", error.message);
+      showNotification(
+        "error",
+        "Unable to Delete Enquiry",
+        error.message || "Something went wrong.",
+      );
+
+      setIsDeleting(false);
+      return;
+    }
+
+    // Refresh separately
+    try {
+      const apiData = await getAllData();
+      const normalizedData = normalizeData(apiData);
+
+      setEnquiries(normalizedData.enquiries);
+    } catch (refreshError) {
+      console.error(
+        "Enquiry deleted, but refreshing data failed:",
+        refreshError,
+      );
+
+      showNotification(
+        "error",
+        "Refresh Failed",
+        "The enquiry was deleted successfully, but the list could not be refreshed. Please reload the page.",
+      );
     } finally {
       setIsDeleting(false);
     }
   };
-
-  // ADD PAYMENT (LOCAL ONLY FOR NOW)
-  const handleAddPayment = (studentId, payment) => {
-    setEnquiries((prev) =>
-      prev.map((student) => {
-        if (student.id !== studentId) return student;
-
-        const historyEntry = createHistoryEntry({
-          field: "Fee Payment",
-          oldValue:
-            "Balance: ₹" +
-            (Number(student.totalFees || 0) -
-              (student.payments || []).reduce(
-                (sum, item) => sum + Number(item.amount),
-                0,
-              )),
-          newValue: `₹${payment.amount} received via ${payment.mode}`,
-        });
-
-        return {
-          ...student,
-          payments: [...(student.payments || []), payment],
-          history: [...(student.history || []), historyEntry],
-        };
-      }),
-    );
-  };
-
   return (
     <div className={styles.enquiriesPage}>
       {/* NOTIFICATION */}
@@ -362,11 +320,12 @@ const Enquiries = ({
 
       <EnquiryTable
         enquiries={filteredEnquiries}
-        onStatusChange={handleStatusChange}
+        onStatusChange={onStatusChange}
         onEdit={handleEdit}
         onDelete={handleDelete}
         onHistory={setHistoryEnquiry}
         onViewStudent={onViewStudent}
+        updatingStatusId={updatingStatusId}
       />
 
       {showForm && (

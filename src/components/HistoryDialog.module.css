@@ -2,12 +2,12 @@
   position: fixed;
   inset: 0;
   background: rgba(15, 23, 42, 0.45);
-  backdrop-filter: blur(3px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 1000;
   padding: 20px;
+  isolation: isolate;
 }
 
 .modal {
@@ -20,7 +20,8 @@
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.15);
-  animation: appear 0.2s ease;
+  animation: appear 0.18s ease-out;
+  transform: translateZ(0);
 }
 
 .header {
@@ -29,6 +30,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
+  flex-shrink: 0;
 }
 
 .header h2 {
@@ -71,7 +73,11 @@
 .historyContent {
   padding: 24px;
   overflow-y: auto;
+  overflow-x: hidden;
   min-height: 200px;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
 }
 
 .historyList {
@@ -82,6 +88,7 @@
 .historyItem {
   display: flex;
   gap: 14px;
+  contain: layout;
 }
 
 .timeline {
@@ -110,10 +117,12 @@
 
 .historyCard {
   flex: 1;
+  min-width: 0;
   border: 1px solid #edf0f4;
   border-radius: 9px;
   padding: 15px;
   margin-bottom: 16px;
+  contain: layout paint;
 }
 
 .historyTop {
@@ -201,6 +210,7 @@
   border-top: 1px solid #edf0f4;
   display: flex;
   justify-content: flex-end;
+  flex-shrink: 0;
 }
 
 .closeFooterButton {
@@ -217,11 +227,18 @@
 @keyframes appear {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translate3d(0, 6px, 0);
   }
+
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal {
+    animation: none;
   }
 }
 

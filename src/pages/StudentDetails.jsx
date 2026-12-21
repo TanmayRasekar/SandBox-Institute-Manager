@@ -1,15 +1,35 @@
 import { useRef, useState } from "react";
 import styles from "./StudentDetails.module.css";
 
-const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
+const StudentDetails = ({
+  student,
+  onBack,
+  onAddPayment,
+  onUpdateFees,
+  currentEmployee,
+}) => {
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [paymentAmount, setPaymentAmount] = useState("");
   const [paymentMode, setPaymentMode] = useState("UPI");
   const [paymentDate, setPaymentDate] = useState(
     new Date().toISOString().slice(0, 10),
   );
+
+  const [showFeeForm, setShowFeeForm] = useState(false);
+  const [newTotalFees, setNewTotalFees] = useState("");
+  const [isSavingFees, setIsSavingFees] = useState(false);
+
   const [isSavingPayment, setIsSavingPayment] = useState(false);
+
+  const [notification, setNotification] = useState({
+    type: "",
+    message: "",
+  });
+
+  const [validationError, setValidationError] = useState("");
+
   const paymentLock = useRef(false);
+  const feeLock = useRef(false);
 
   if (!student) return null;
 
@@ -30,12 +50,10 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
     const dateString = String(date);
     let parsedDate;
 
-    // Handle YYYY-MM-DD format
     if (/^\d{4}-\d{2}-\d{2}$/.test(dateString)) {
       const [year, month, day] = dateString.split("-").map(Number);
       parsedDate = new Date(year, month - 1, day);
     } else {
-      // Handle full ISO timestamps and other date formats
       parsedDate = new Date(dateString);
     }
 
@@ -50,6 +68,69 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
     });
   };
 
+  // Open fee editor
+  const handleOpenFeeEditor = () => {
+    setNewTotalFees(String(totalFees));
+    setValidationError("");
+    setNotification({ type: "", message: "" });
+    setShowFeeForm(true);
+    setShowPaymentForm(false);
+  };
+
+  // Update total course fees
+  const handleUpdateFees = async (e) => {
+    e.preventDefault();
+
+    if (feeLock.current) return;
+
+    const amount = Number(newTotalFees);
+
+    if (newTotalFees.trim() === "" || !Number.isFinite(amount) || amount < 0) {
+      setValidationError("Please enter a valid total fee amount.");
+      return;
+    }
+
+    if (amount < feesPaid) {
+      setValidationError(
+        "Total course fees cannot be less than the amount already paid.",
+      );
+      return;
+    }
+
+    if (amount === totalFees) {
+      setValidationError("No changes detected.");
+      return;
+    }
+
+    setValidationError("");
+    setNotification({ type: "", message: "" });
+
+    feeLock.current = true;
+    setIsSavingFees(true);
+
+    try {
+      await onUpdateFees(student.id, amount);
+
+      setShowFeeForm(false);
+
+      setNotification({
+        type: "success",
+        message: "Course fees updated successfully!",
+      });
+    } catch (error) {
+      console.error("Fee update failed:", error);
+
+      setNotification({
+        type: "error",
+        message: error.message || "Unable to update course fees.",
+      });
+    } finally {
+      feeLock.current = false;
+      setIsSavingFees(false);
+    }
+  };
+
+  // Record payment
   const handlePayment = async (e) => {
     e.preventDefault();
 
@@ -58,14 +139,17 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
     const amount = Number(paymentAmount);
 
     if (!amount || amount <= 0) {
-      alert("Enter a valid payment amount.");
+      setValidationError("Please enter a valid payment amount.");
       return;
     }
 
     if (amount > feesBalance) {
-      alert("Payment cannot exceed the remaining fee balance.");
+      setValidationError("Payment cannot exceed the remaining fee balance.");
       return;
     }
+
+    setValidationError("");
+    setNotification({ type: "", message: "" });
 
     paymentLock.current = true;
     setIsSavingPayment(true);
@@ -82,10 +166,17 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
       setPaymentDate(new Date().toISOString().slice(0, 10));
       setShowPaymentForm(false);
 
-      alert("Payment recorded successfully!");
+      setNotification({
+        type: "success",
+        message: "Payment recorded successfully!",
+      });
     } catch (error) {
       console.error("Payment failed:", error);
-      alert(error.message || "Unable to record payment.");
+
+      setNotification({
+        type: "error",
+        message: error.message || "Unable to record payment.",
+      });
     } finally {
       paymentLock.current = false;
       setIsSavingPayment(false);
@@ -112,6 +203,29 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
 
         <span className={styles.studentId}>{student.id}</span>
       </div>
+
+      {/* Notification */}
+
+      {notification.message && (
+        <div
+          className={`${styles.notification} ${
+            notification.type === "success"
+              ? styles.successNotification
+              : styles.errorNotification
+          }`}
+          role="status"
+        >
+          <span>{notification.message}</span>
+
+          <button
+            type="button"
+            onClick={() => setNotification({ type: "", message: "" })}
+            aria-label="Dismiss notification"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Student Information */}
 
@@ -170,7 +284,7 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
         </div>
       </section>
 
-      {/* Fee Summary */}
+      {/* Fee Management */}
 
       <div className={styles.sectionHeading}>
         <div>
@@ -178,14 +292,32 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
           <p>Track course fees and student payments.</p>
         </div>
 
-        <button
-          className={styles.addPaymentButton}
-          onClick={() => setShowPaymentForm(!showPaymentForm)}
-          disabled={feesBalance <= 0}
-        >
-          + Record Payment
-        </button>
+        <div style={{ display: "flex", gap: "10px" }}>
+          <button
+            type="button"
+            className={styles.cancelButton}
+            onClick={handleOpenFeeEditor}
+            disabled={isSavingFees || isSavingPayment}
+          >
+            Edit Fees
+          </button>
+
+          <button
+            type="button"
+            className={styles.addPaymentButton}
+            onClick={() => {
+              setShowPaymentForm(!showPaymentForm);
+              setShowFeeForm(false);
+              setValidationError("");
+            }}
+            disabled={feesBalance <= 0 || isSavingPayment || isSavingFees}
+          >
+            + Record Payment
+          </button>
+        </div>
       </div>
+
+      {/* Fee Summary */}
 
       <div className={styles.feeCards}>
         <div className={styles.feeCard}>
@@ -206,6 +338,67 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
         </div>
       </div>
 
+      {/* Edit Fees Form */}
+
+      {showFeeForm && (
+        <section className={styles.paymentForm}>
+          <h3>Update Course Fees</h3>
+
+          <form onSubmit={handleUpdateFees}>
+            <div className={styles.formGrid}>
+              <div>
+                <label>Total Course Fees (₹)</label>
+
+                <input
+                  type="number"
+                  min={feesPaid}
+                  step="0.01"
+                  value={newTotalFees}
+                  onChange={(e) => {
+                    setNewTotalFees(e.target.value);
+                    setValidationError("");
+                  }}
+                  placeholder="Enter total course fees"
+                  required
+                />
+
+                <small style={{ display: "block", marginTop: "6px" }}>
+                  Amount already paid: ₹{feesPaid.toLocaleString("en-IN")}
+                </small>
+
+                {validationError && (
+                  <small className={styles.validationError}>
+                    {validationError}
+                  </small>
+                )}
+              </div>
+            </div>
+
+            <div className={styles.formActions}>
+              <button
+                type="button"
+                className={styles.cancelButton}
+                onClick={() => {
+                  setShowFeeForm(false);
+                  setValidationError("");
+                }}
+                disabled={isSavingFees}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className={styles.saveButton}
+                disabled={isSavingFees}
+              >
+                {isSavingFees ? "Saving Fees..." : "Save Fees"}
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
       {/* Payment Form */}
 
       {showPaymentForm && (
@@ -216,19 +409,30 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
             <div className={styles.formGrid}>
               <div>
                 <label>Payment Amount (₹)</label>
+
                 <input
                   type="number"
                   min="1"
                   max={feesBalance}
                   value={paymentAmount}
-                  onChange={(e) => setPaymentAmount(e.target.value)}
+                  onChange={(e) => {
+                    setPaymentAmount(e.target.value);
+                    setValidationError("");
+                  }}
                   placeholder="Enter amount"
                   required
                 />
+
+                {validationError && (
+                  <small className={styles.validationError}>
+                    {validationError}
+                  </small>
+                )}
               </div>
 
               <div>
                 <label>Payment Mode</label>
+
                 <select
                   value={paymentMode}
                   onChange={(e) => setPaymentMode(e.target.value)}
@@ -243,6 +447,7 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
 
               <div>
                 <label>Payment Date</label>
+
                 <input
                   type="date"
                   value={paymentDate}
@@ -256,7 +461,10 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
               <button
                 type="button"
                 className={styles.cancelButton}
-                onClick={() => setShowPaymentForm(false)}
+                onClick={() => {
+                  setShowPaymentForm(false);
+                  setValidationError("");
+                }}
                 disabled={isSavingPayment}
               >
                 Cancel
@@ -302,10 +510,13 @@ const StudentDetails = ({ student, onBack, onAddPayment, currentEmployee }) => {
                   .map((payment) => (
                     <tr key={payment.id}>
                       <td>{formatDate(payment.date)}</td>
+
                       <td className={styles.paymentAmount}>
                         ₹{Number(payment.amount).toLocaleString("en-IN")}
                       </td>
+
                       <td>{payment.mode}</td>
+
                       <td>{payment.receivedBy || "—"}</td>
                     </tr>
                   ))

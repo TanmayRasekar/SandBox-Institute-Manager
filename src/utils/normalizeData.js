@@ -5,12 +5,27 @@
 function normalizeStatus(status) {
   const statusMap = {
     "Follow-up": "Follow up",
-    "Admitted": "Confirmed",
+    Admitted: "Confirmed",
     "Not Interested": "Not interested",
     "On Hold": "On hold",
   };
 
   return statusMap[status] || status;
+}
+function normalizeDate(value) {
+  if (!value) return "";
+
+  const date = new Date(value);
+
+  if (isNaN(date.getTime())) {
+    return String(value).slice(0, 10);
+  }
+
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
 }
 
 export function normalizeData(apiData = {}) {
@@ -31,6 +46,7 @@ export function normalizeData(apiData = {}) {
   const normalizedEmployees = employees
     .filter((employee) => {
       const active = String(employee.isActive).toLowerCase();
+
       return active === "true" || active === "yes";
     })
     .map((employee) => ({
@@ -98,7 +114,28 @@ export function normalizeData(apiData = {}) {
       followUpsByStudent[studentId] = [];
     }
 
-    followUpsByStudent[studentId].push(followUp);
+    followUpsByStudent[studentId].push({
+      id: followUp.followUpId,
+      followUpId: followUp.followUpId,
+
+      studentId,
+
+      followUpDate: followUp.followUpDate,
+
+      employeeId: followUp.employeeId,
+      employeeName: followUp.employeeName,
+
+      followUpDetails: followUp.followUpDetails,
+
+      nextFollowUpDate: followUp.nextFollowUpDate,
+
+      createdAt: followUp.createdAt,
+
+      // Follow-up status
+      status:
+        followUp.status ||
+        (followUp.nextFollowUpDate ? "Pending" : "Completed"),
+    });
   });
 
   // ------------------------------------------
@@ -110,7 +147,11 @@ export function normalizeData(apiData = {}) {
 
     const studentFollowUps = followUpsByStudent[studentId] || [];
 
-    const latestFollowUp = [...studentFollowUps].sort(
+    const pendingFollowUps = studentFollowUps.filter(
+      (item) => item.status === "Pending" && item.nextFollowUpDate,
+    );
+
+    const latestFollowUp = [...pendingFollowUps].sort(
       (a, b) =>
         new Date(b.createdAt || b.followUpDate) -
         new Date(a.createdAt || a.followUpDate),
@@ -122,6 +163,7 @@ export function normalizeData(apiData = {}) {
 
     return {
       id: studentId,
+
       name: enquiry.studentName,
 
       // Student information
@@ -132,8 +174,10 @@ export function normalizeData(apiData = {}) {
 
       // Enquiry information
       status: normalizeStatus(enquiry.status),
+
       enquiryDate: enquiry.createdAt,
-      followUpDate: latestFollowUp?.nextFollowUpDate || "",
+
+      followUpDate: normalizeDate(latestFollowUp?.nextFollowUpDate),
 
       remarks: enquiry.followUpDetails || latestFollowUp?.followUpDetails || "",
 
@@ -147,7 +191,9 @@ export function normalizeData(apiData = {}) {
 
       // Related records
       payments: paymentsByStudent[studentId] || [],
+
       history: historyByStudent[studentId] || [],
+
       followUps: studentFollowUps,
     };
   });

@@ -102,3 +102,18 @@ export async function addFollowUp(data) {
     body: JSON.stringify(data),
   });
 }
+
+// ==========================================
+// UPDATE FOLLOW-UP STATUS
+// ==========================================
+
+export async function updateFollowUpStatus(followUpId, status, employeeId) {
+  return request(`/follow-ups/${encodeURIComponent(followUpId)}/status`, {
+    method: "PUT",
+    body: JSON.stringify({
+      followUpId,
+      status,
+      employeeId,
+    }),
+  });
+}

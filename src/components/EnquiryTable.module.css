@@ -184,3 +184,27 @@
   color: #2563eb;
   text-decoration: underline;
 }
+
+.statusWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusSelect:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.statusLoader {
+  font-size: 10px;
+  color: #64748b;
+  white-space: nowrap;
+  animation: statusPulse 1s ease-in-out infinite;
+}
+
+@keyframes statusPulse {
+  50% {
+    opacity: 0.4;
+  }
+}

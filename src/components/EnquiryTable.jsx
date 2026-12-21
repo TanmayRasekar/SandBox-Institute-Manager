@@ -7,6 +7,7 @@ const EnquiryTable = ({
   onDelete,
   onHistory,
   onViewStudent,
+  updatingStatusId,
 }) => {
   const formatDate = (date) => {
     if (!date) return "—";
@@ -88,21 +89,28 @@ const EnquiryTable = ({
                 <td>{formatDate(student.enquiryDate)}</td>
 
                 <td>
-                  <select
-                    value={student.status}
-                    onChange={(e) =>
-                      onStatusChange(student.id, e.target.value)
-                    }
-                    className={`${styles.statusSelect} ${getStatusClass(
-                      student.status
-                    )}`}
-                  >
-                    {statuses.map((status) => (
-                      <option key={status} value={status}>
-                        {status}
-                      </option>
-                    ))}
-                  </select>
+                  <div className={styles.statusWrapper}>
+                    <select
+                      value={student.status}
+                      disabled={updatingStatusId !== null}
+                      onChange={(e) =>
+                        onStatusChange(student.id, e.target.value)
+                      }
+                      className={`${styles.statusSelect} ${getStatusClass(
+                        student.status,
+                      )}`}
+                    >
+                      {statuses.map((status) => (
+                        <option key={status} value={status}>
+                          {status}
+                        </option>
+                      ))}
+                    </select>
+
+                    {updatingStatusId === student.id && (
+                      <span className={styles.statusLoader}>Updating...</span>
+                    )}
+                  </div>
                 </td>
 
                 <td>{formatDate(student.followUpDate)}</td>

@@ -1,13 +1,21 @@
 import { useEffect, useState } from "react";
 
-import Sidebar from "./components/sidebar";
+import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
 
 import Dashboard from "./pages/Dashboard";
 import Enquiries from "./pages/Enquiries";
 import StudentDetails from "./pages/StudentDetails";
+import FollowUps from "./pages/FollowUps";
 
-import { getAllData, addPayment } from "./services/api";
+import {
+  getAllData,
+  addPayment,
+  addFollowUp,
+  updateFollowUpStatus,
+  updateEnquiry,
+} from "./services/api";
+
 import { normalizeData } from "./utils/normalizeData";
 
 import "./App.css";
@@ -24,10 +32,14 @@ function App() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
   const [currentEmployee, setCurrentEmployee] = useState(fallbackEmployees[0]);
 
-  // Load data from backend
+  // Dashboard navigation filter
+  const [dashboardFilter, setDashboardFilter] = useState(null);
+
+  // Load application data
   useEffect(() => {
     const loadData = async () => {
       try {
@@ -62,7 +74,7 @@ function App() {
     loadData();
   }, []);
 
-  // Change current employee
+  // Change employee
   const handleEmployeeChange = (employeeId) => {
     const selectedEmployee = employees.find(
       (employee) => employee.id === employeeId,
@@ -74,13 +86,96 @@ function App() {
     localStorage.setItem("currentEmployee", selectedEmployee.id);
   };
 
+  // Navigate from dashboard analytics
+  const handleDashboardNavigation = (page, filter = null) => {
+    setDashboardFilter(filter);
+    setActivePage(page);
+  };
+
   // Open student details
   const handleViewStudent = (student) => {
     setSelectedStudent(student);
     setActivePage("Student Details");
   };
 
-  // ADD PAYMENT - GOOGLE SHEETS
+  // Update enquiry status
+  const handleStatusChange = async (studentId, newStatus) => {
+    const student = enquiries.find((item) => item.id === studentId);
+
+    if (!student || student.status === newStatus) return;
+    if (updatingStatusId !== null) return;
+
+    setUpdatingStatusId(studentId);
+
+    try {
+      await updateEnquiry(studentId, {
+        employeeId: currentEmployee.id,
+        updates: {
+          status: newStatus,
+        },
+      });
+
+      setEnquiries((prev) =>
+        prev.map((item) =>
+          item.id === studentId ? { ...item, status: newStatus } : item,
+        ),
+      );
+
+      try {
+        const apiData = await getAllData();
+        const normalizedData = normalizeData(apiData);
+        setEnquiries(normalizedData.enquiries);
+      } catch (refreshError) {
+        console.error(
+          "Status saved, but refreshing data failed:",
+          refreshError,
+        );
+      }
+    } catch (error) {
+      console.error("Status update failed:", error);
+      alert(error.message || "Unable to update enquiry status.");
+    } finally {
+      setUpdatingStatusId(null);
+    }
+  };
+
+  // Add follow-up
+  const handleAddFollowUp = async (followUp) => {
+    await addFollowUp(followUp);
+
+    try {
+      const apiData = await getAllData();
+      const normalizedData = normalizeData(apiData);
+      setEnquiries(normalizedData.enquiries);
+    } catch (refreshError) {
+      console.error(
+        "Follow-up was saved, but refreshing the list failed:",
+        refreshError,
+      );
+    }
+
+    return true;
+  };
+
+  // Update follow-up status
+  const handleUpdateFollowUpStatus = async (followUpId, status) => {
+    await updateFollowUpStatus(followUpId, status, currentEmployee.id);
+
+    try {
+      const apiData = await getAllData();
+      const normalizedData = normalizeData(apiData);
+      setEnquiries(normalizedData.enquiries);
+    } catch (refreshError) {
+      console.error(
+        "Follow-up status saved, but refreshing data failed:",
+        refreshError,
+      );
+    }
+
+    return true;
+  };
+
+  // Add payment
   const handleAddPayment = async (studentId, payment) => {
     await addPayment({
       studentId,
@@ -90,15 +185,65 @@ function App() {
       paymentDate: payment.date,
     });
 
-    // Refresh data from Google Sheets
+    try {
+      const apiData = await getAllData();
+      const normalizedData = normalizeData(apiData);
+
+      setEnquiries(normalizedData.enquiries);
+
+      const updatedStudent = normalizedData.enquiries.find(
+        (student) => student.id === studentId,
+      );
+
+      if (updatedStudent) {
+        setSelectedStudent(updatedStudent);
+      }
+    } catch (refreshError) {
+      console.error("Payment saved, but refreshing data failed:", refreshError);
+    }
+
+    return true;
+  };
+
+  // Update student course fees
+  const handleUpdateFees = async (studentId, newTotalFees) => {
+    const student = enquiries.find((item) => item.id === studentId);
+
+    if (!student) {
+      throw new Error("Student not found.");
+    }
+
+    const totalFees = Number(newTotalFees);
+
+    if (!Number.isFinite(totalFees) || totalFees < 0) {
+      throw new Error("Please enter a valid fee amount.");
+    }
+
+    const feesPaid = (student.payments || []).reduce(
+      (total, payment) => total + Number(payment.amount || 0),
+      0,
+    );
+
+    if (totalFees < feesPaid) {
+      throw new Error(
+        "Total course fees cannot be less than the amount already paid.",
+      );
+    }
+
+    await updateEnquiry(studentId, {
+      employeeId: currentEmployee.id,
+      updates: {
+        totalFees,
+      },
+    });
+
     const apiData = await getAllData();
     const normalizedData = normalizeData(apiData);
 
     setEnquiries(normalizedData.enquiries);
 
-    // Update selected student
     const updatedStudent = normalizedData.enquiries.find(
-      (student) => student.id === studentId,
+      (item) => item.id === studentId,
     );
 
     if (updatedStudent) {
@@ -108,10 +253,16 @@ function App() {
     return true;
   };
 
+  // Render active page
   const renderPage = () => {
     switch (activePage) {
       case "Dashboard":
-        return <Dashboard enquiries={enquiries} />;
+        return (
+          <Dashboard
+            enquiries={enquiries}
+            onNavigate={handleDashboardNavigation}
+          />
+        );
 
       case "All Enquiries":
         return (
@@ -120,6 +271,20 @@ function App() {
             setEnquiries={setEnquiries}
             currentEmployee={currentEmployee}
             onViewStudent={handleViewStudent}
+            onStatusChange={handleStatusChange}
+            updatingStatusId={updatingStatusId}
+            initialStatusFilter={dashboardFilter}
+          />
+        );
+
+      case "Follow-ups":
+        return (
+          <FollowUps
+            enquiries={enquiries}
+            currentEmployee={currentEmployee}
+            onAddFollowUp={handleAddFollowUp}
+            onUpdateFollowUpStatus={handleUpdateFollowUpStatus}
+            initialFilter={dashboardFilter}
           />
         );
 
@@ -133,6 +298,7 @@ function App() {
             currentEmployee={currentEmployee}
             onBack={() => setActivePage("All Enquiries")}
             onAddPayment={handleAddPayment}
+            onUpdateFees={handleUpdateFees}
           />
         );
 
@@ -143,7 +309,13 @@ function App() {
 
   return (
     <div className="app-layout">
-      <Sidebar activePage={activePage} setActivePage={setActivePage} />
+      <Sidebar
+        activePage={activePage}
+        setActivePage={(page) => {
+          setDashboardFilter(null);
+          setActivePage(page);
+        }}
+      />
 
       <main className="main-content">
         {currentEmployee && (
