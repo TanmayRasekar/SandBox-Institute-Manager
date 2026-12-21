@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
@@ -7,6 +7,17 @@ import Dashboard from "./pages/Dashboard";
 import Enquiries from "./pages/Enquiries";
 import StudentDetails from "./pages/StudentDetails";
 import FollowUps from "./pages/FollowUps";
+import LoadingScreen from "./components/LoadingScreen";
+import EmployeeSelectionModal from "./components/EmployeeSelectionModal";
+
+import {
+  Routes,
+  Route,
+  Navigate,
+  useNavigate,
+  useLocation,
+  useParams,
+} from "react-router";
 
 import {
   getAllData,
@@ -20,59 +31,105 @@ import { normalizeData } from "./utils/normalizeData";
 
 import "./App.css";
 
+const StudentDetailsRoute = ({
+  enquiries,
+  currentEmployee,
+  onBack,
+  onAddPayment,
+  onUpdateFees,
+}) => {
+  const { studentId } = useParams();
+
+  const student = enquiries.find((item) => item.id === studentId);
+
+  if (!student) {
+    return (
+      <div style={{ padding: "24px" }}>
+        Student not found.
+        <button onClick={onBack}>Back</button>
+      </div>
+    );
+  }
+
+  return (
+    <StudentDetails
+      student={student}
+      currentEmployee={currentEmployee}
+      onBack={onBack}
+      onAddPayment={onAddPayment}
+      onUpdateFees={onUpdateFees}
+    />
+  );
+};
+
 const fallbackEmployees = [{ id: "EMP001", name: "Tanmay Rasekar" }];
 
 function App() {
-  const [activePage, setActivePage] = useState("Dashboard");
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const pathToPage = {
+    "/dashboard": "Dashboard",
+    "/enquiries": "All Enquiries",
+    "/follow-ups": "Follow-ups",
+    "/admissions": "Admissions",
+    "/settings": "Settings",
+  };
+
+  const activePage =
+    pathToPage[location.pathname] ||
+    (location.pathname.startsWith("/students/")
+      ? "Student Details"
+      : "Dashboard");
 
   const [enquiries, setEnquiries] = useState([]);
   const [employees, setEmployees] = useState(fallbackEmployees);
-
-  const [selectedStudent, setSelectedStudent] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
-  const [currentEmployee, setCurrentEmployee] = useState(fallbackEmployees[0]);
+  const [currentEmployee, setCurrentEmployee] = useState(null);
+  const [employeeConfirmed, setEmployeeConfirmed] = useState(false);
 
   // Dashboard navigation filter
   const [dashboardFilter, setDashboardFilter] = useState(null);
+  const [enquiryFormTrigger, setEnquiryFormTrigger] = useState(0);
+  const [followUpFormTrigger, setFollowUpFormTrigger] = useState(0);
 
   // Load application data
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        setError("");
+  const loadData = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        const apiData = await getAllData();
-        const normalizedData = normalizeData(apiData);
+      const apiData = await getAllData();
+      const normalizedData = normalizeData(apiData);
 
-        setEnquiries(normalizedData.enquiries);
-        setEmployees(normalizedData.employees);
-
-        const savedEmployeeId = localStorage.getItem("currentEmployee");
-
-        const selectedEmployee =
-          normalizedData.employees.find(
-            (employee) => employee.id === savedEmployeeId,
-          ) || normalizedData.employees[0];
-
-        if (selectedEmployee) {
-          setCurrentEmployee(selectedEmployee);
-          localStorage.setItem("currentEmployee", selectedEmployee.id);
-        }
-      } catch (err) {
-        console.error("Failed to load application data:", err);
-        setError(err.message || "Unable to load data from the server.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadData();
+      setEnquiries(normalizedData.enquiries);
+      setEmployees(normalizedData.employees);
+    } catch (err) {
+      console.error("Failed to load application data:", err);
+      setError(err.message || "Unable to load data from the server.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  const handleInitialEmployeeSelect = (employeeId) => {
+    const selectedEmployee = employees.find(
+      (employee) => employee.id === employeeId,
+    );
+
+    if (!selectedEmployee) return;
+
+    setCurrentEmployee(selectedEmployee);
+    setEmployeeConfirmed(true);
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
   // Change employee
   const handleEmployeeChange = (employeeId) => {
@@ -83,19 +140,55 @@ function App() {
     if (!selectedEmployee) return;
 
     setCurrentEmployee(selectedEmployee);
-    localStorage.setItem("currentEmployee", selectedEmployee.id);
   };
 
   // Navigate from dashboard analytics
   const handleDashboardNavigation = (page, filter = null) => {
     setDashboardFilter(filter);
-    setActivePage(page);
+
+    const routes = {
+      Dashboard: "/dashboard",
+      "All Enquiries": "/enquiries",
+      "Follow-ups": "/follow-ups",
+      Admissions: "/admissions",
+      Settings: "/settings",
+    };
+
+    navigate(routes[page] || "/dashboard");
+  };
+
+  // Handle dashboard quick actions
+  const handleQuickAction = (action) => {
+    setDashboardFilter(null);
+
+    switch (action) {
+      case "addEnquiry":
+        setEnquiryFormTrigger((prev) => prev + 1);
+        navigate("/enquiries");
+        break;
+
+      case "viewEnquiries":
+        setEnquiryFormTrigger(0);
+        navigate("/enquiries");
+        break;
+
+      case "addFollowUp":
+        setFollowUpFormTrigger((prev) => prev + 1);
+        navigate("/follow-ups");
+        break;
+
+      default:
+        break;
+    }
   };
 
   // Open student details
-  const handleViewStudent = (student) => {
-    setSelectedStudent(student);
-    setActivePage("Student Details");
+  const handleViewStudent = (student, fromPath = location.pathname) => {
+    navigate(`/students/${student.id}`, {
+      state: {
+        from: fromPath,
+      },
+    });
   };
 
   // Update enquiry status
@@ -190,14 +283,6 @@ function App() {
       const normalizedData = normalizeData(apiData);
 
       setEnquiries(normalizedData.enquiries);
-
-      const updatedStudent = normalizedData.enquiries.find(
-        (student) => student.id === studentId,
-      );
-
-      if (updatedStudent) {
-        setSelectedStudent(updatedStudent);
-      }
     } catch (refreshError) {
       console.error("Payment saved, but refreshing data failed:", refreshError);
     }
@@ -242,30 +327,26 @@ function App() {
 
     setEnquiries(normalizedData.enquiries);
 
-    const updatedStudent = normalizedData.enquiries.find(
-      (item) => item.id === studentId,
-    );
-
-    if (updatedStudent) {
-      setSelectedStudent(updatedStudent);
-    }
-
     return true;
   };
 
   // Render active page
-  const renderPage = () => {
-    switch (activePage) {
-      case "Dashboard":
-        return (
+  const renderPage = () => (
+    <Routes>
+      <Route
+        path="/dashboard"
+        element={
           <Dashboard
             enquiries={enquiries}
             onNavigate={handleDashboardNavigation}
+            onQuickAction={handleQuickAction}
           />
-        );
+        }
+      />
 
-      case "All Enquiries":
-        return (
+      <Route
+        path="/enquiries"
+        element={
           <Enquiries
             enquiries={enquiries}
             setEnquiries={setEnquiries}
@@ -274,46 +355,66 @@ function App() {
             onStatusChange={handleStatusChange}
             updatingStatusId={updatingStatusId}
             initialStatusFilter={dashboardFilter}
+            openAddForm={enquiryFormTrigger}
           />
-        );
+        }
+      />
 
-      case "Follow-ups":
-        return (
+      <Route
+        path="/follow-ups"
+        element={
           <FollowUps
             enquiries={enquiries}
             currentEmployee={currentEmployee}
             onAddFollowUp={handleAddFollowUp}
             onUpdateFollowUpStatus={handleUpdateFollowUpStatus}
             initialFilter={dashboardFilter}
+            openAddForm={followUpFormTrigger}
           />
-        );
+        }
+      />
 
-      case "Student Details":
-        return (
-          <StudentDetails
-            student={
-              enquiries.find((item) => item.id === selectedStudent?.id) ||
-              selectedStudent
-            }
+      <Route
+        path="/students/:studentId"
+        element={
+          <StudentDetailsRoute
+            enquiries={enquiries}
             currentEmployee={currentEmployee}
-            onBack={() => setActivePage("All Enquiries")}
+            onBack={() => navigate(location.state?.from || "/enquiries")}
             onAddPayment={handleAddPayment}
             onUpdateFees={handleUpdateFees}
           />
-        );
+        }
+      />
 
-      default:
-        return <Dashboard enquiries={enquiries} />;
-    }
-  };
+      <Route
+        path="/admissions"
+        element={<div>Admissions page coming soon.</div>}
+      />
 
+      <Route path="/settings" element={<div>Settings page coming soon.</div>} />
+
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
+  );
   return (
     <div className="app-layout">
       <Sidebar
         activePage={activePage}
         setActivePage={(page) => {
           setDashboardFilter(null);
-          setActivePage(page);
+          setEnquiryFormTrigger(0);
+          setFollowUpFormTrigger(0);
+
+          const routes = {
+            Dashboard: "/dashboard",
+            "All Enquiries": "/enquiries",
+            "Follow-ups": "/follow-ups",
+            Admissions: "/admissions",
+            Settings: "/settings",
+          };
+
+          navigate(routes[page] || "/dashboard");
         }}
       />
 
@@ -327,22 +428,15 @@ function App() {
           />
         )}
 
-        {error && (
-          <div
-            style={{
-              padding: "12px 16px",
-              margin: "16px",
-              background: "#fee2e2",
-              color: "#991b1b",
-              borderRadius: "8px",
-            }}
-          >
-            {error}
-          </div>
-        )}
-
         {loading ? (
-          <div style={{ padding: "30px" }}>Loading application data...</div>
+          <LoadingScreen />
+        ) : error ? (
+          <LoadingScreen error={error} onRetry={loadData} />
+        ) : !employeeConfirmed ? (
+          <EmployeeSelectionModal
+            employees={employees}
+            onContinue={handleInitialEmployeeSelect}
+          />
         ) : (
           renderPage()
         )}

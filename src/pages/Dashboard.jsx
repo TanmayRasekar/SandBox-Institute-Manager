@@ -23,7 +23,7 @@ const getTodayKey = () => {
   return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
 };
 
-const Dashboard = ({ enquiries = [], onNavigate }) => {
+const Dashboard = ({ enquiries = [], onNavigate, onQuickAction }) => {
   // ENQUIRY STATISTICS
 
   const totalEnquiries = enquiries.length;
@@ -272,6 +272,58 @@ const Dashboard = ({ enquiries = [], onNavigate }) => {
               <span>Completed</span>
               <h3>{completedFollowUps}</h3>
             </div>
+          </button>
+        </div>
+      </section>
+
+      {/* QUICK ACTIONS */}
+
+      <section className={styles.quickActionsSection}>
+        <div className={styles.sectionHeading}>
+          <div>
+            <h3>Quick Actions</h3>
+            <p>Quickly access frequently used operations.</p>
+          </div>
+        </div>
+
+        <div className={styles.quickActionsGrid}>
+          <button
+            type="button"
+            className={styles.quickActionCard}
+            onClick={() => onQuickAction?.("addEnquiry")}
+          >
+            <span className={styles.quickActionIcon}>＋</span>
+            <div>
+              <strong>Add New Enquiry</strong>
+              <p>Register a new student enquiry.</p>
+            </div>
+            <span className={styles.quickActionArrow}>→</span>
+          </button>
+
+          <button
+            type="button"
+            className={styles.quickActionCard}
+            onClick={() => onQuickAction?.("viewEnquiries")}
+          >
+            <span className={styles.quickActionIcon}>▤</span>
+            <div>
+              <strong>View All Enquiries</strong>
+              <p>Browse and manage student enquiries.</p>
+            </div>
+            <span className={styles.quickActionArrow}>→</span>
+          </button>
+
+          <button
+            type="button"
+            className={styles.quickActionCard}
+            onClick={() => onQuickAction?.("addFollowUp")}
+          >
+            <span className={styles.quickActionIcon}>↻</span>
+            <div>
+              <strong>Add Follow-up</strong>
+              <p>Record a student conversation.</p>
+            </div>
+            <span className={styles.quickActionArrow}>→</span>
           </button>
         </div>
       </section>

@@ -49,12 +49,20 @@ const FollowUps = ({
   onAddFollowUp,
   onUpdateFollowUpStatus,
   initialFilter,
+  openAddForm,
 }) => {
   const [activeFilter, setActiveFilter] = useState("All");
   useEffect(() => {
     setActiveFilter(initialFilter || "All");
     setSearch("");
   }, [initialFilter]);
+
+  useEffect(() => {
+    if (openAddForm) {
+      resetForm();
+      setShowForm(true);
+    }
+  }, [openAddForm]);
   const [search, setSearch] = useState("");
 
   const [showForm, setShowForm] = useState(false);

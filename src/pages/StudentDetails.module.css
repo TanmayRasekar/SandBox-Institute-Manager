@@ -16,16 +16,33 @@
 }
 
 .backButton {
-  border: none;
-  background: transparent;
-  color: #64748b;
-  font-size: 13px;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: 1px solid #e2e8f0;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #475569;
+
   cursor: pointer;
   margin-bottom: 22px;
+
+  transition: all 0.2s ease;
 }
 
 .backButton:hover {
+  background: #eff6ff;
+  border-color: #bfdbfe;
   color: #2563eb;
+  transform: translateX(-2px);
+}
+
+.backButton:focus-visible {
+  outline: 3px solid #bfdbfe;
+  outline-offset: 2px;
 }
 
 .pageHeading,

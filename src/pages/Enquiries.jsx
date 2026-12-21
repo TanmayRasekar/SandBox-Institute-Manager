@@ -22,6 +22,7 @@ const Enquiries = ({
   onStatusChange,
   updatingStatusId,
   initialStatusFilter,
+  openAddForm,
 }) => {
   const [search, setSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState("All Courses");
@@ -42,6 +43,13 @@ const Enquiries = ({
     setSearch("");
     setCourseFilter("All Courses");
   }, [initialStatusFilter]);
+
+  useEffect(() => {
+    if (openAddForm) {
+      setEditingEnquiry(null);
+      setShowForm(true);
+    }
+  }, [openAddForm]);
 
   // NOTIFICATION
   const showNotification = (type, title, message) => {
