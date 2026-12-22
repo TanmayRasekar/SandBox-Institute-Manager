@@ -1,4 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
+import EmployeeSelectionModal from "./components/EmployeeSelectionModal";
+
+import Login from "./components/Login";
+import { loginAdmin, logoutAdmin, getAdminToken } from "./services/api";
 
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
@@ -8,7 +12,7 @@ import Enquiries from "./pages/Enquiries";
 import StudentDetails from "./pages/StudentDetails";
 import FollowUps from "./pages/FollowUps";
 import LoadingScreen from "./components/LoadingScreen";
-import EmployeeSelectionModal from "./components/EmployeeSelectionModal";
+// import EmployeeSelectionModal from "./components/EmployeeSelectionModal";
 
 import {
   Routes,
@@ -86,6 +90,8 @@ function App() {
   const [employees, setEmployees] = useState(fallbackEmployees);
 
   const [loading, setLoading] = useState(true);
+  const [authReady, setAuthReady] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [error, setError] = useState("");
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
@@ -116,6 +122,32 @@ function App() {
     }
   }, []);
 
+  // Admin login
+  const handleAdminLogin = async (username, password) => {
+    await loginAdmin(username, password);
+
+    try {
+      await loadData();
+      setIsAuthenticated(true);
+    } catch (error) {
+      logoutAdmin();
+      throw error;
+    }
+  };
+
+  // Admin logout
+  const handleAdminLogout = () => {
+    logoutAdmin();
+
+    setIsAuthenticated(false);
+    setCurrentEmployee(null);
+    setEmployeeConfirmed(false);
+    setEnquiries([]);
+    setEmployees(fallbackEmployees);
+
+    navigate("/dashboard");
+  };
+
   const handleInitialEmployeeSelect = (employeeId) => {
     const selectedEmployee = employees.find(
       (employee) => employee.id === employeeId,
@@ -127,9 +159,46 @@ function App() {
     setEmployeeConfirmed(true);
   };
 
+  // Check existing Admin session on application startup
   useEffect(() => {
-    loadData();
+    const checkSession = async () => {
+      if (!getAdminToken()) {
+        setLoading(false);
+        setAuthReady(true);
+        return;
+      }
+
+      try {
+        await loadData();
+        setIsAuthenticated(true);
+      } catch (error) {
+        logoutAdmin();
+        setIsAuthenticated(false);
+      } finally {
+        setAuthReady(true);
+      }
+    };
+
+    checkSession();
   }, [loadData]);
+
+  // Handle expired sessions
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      logoutAdmin();
+      setIsAuthenticated(false);
+      setCurrentEmployee(null);
+      setEmployeeConfirmed(false);
+      setEnquiries([]);
+      setEmployees(fallbackEmployees);
+    };
+
+    window.addEventListener("admin-session-expired", handleSessionExpired);
+
+    return () => {
+      window.removeEventListener("admin-session-expired", handleSessionExpired);
+    };
+  }, []);
 
   // Change employee
   const handleEmployeeChange = (employeeId) => {
@@ -397,6 +466,13 @@ function App() {
       <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
+  if (!authReady) {
+    return <LoadingScreen />;
+  }
+
+  if (!isAuthenticated) {
+    return <Login onLogin={handleAdminLogin} />;
+  }
   return (
     <div className="app-layout">
       <Sidebar
@@ -425,6 +501,7 @@ function App() {
             employees={employees}
             onEmployeeChange={handleEmployeeChange}
             activePage={activePage}
+            onLogout={handleAdminLogout}
           />
         )}
 

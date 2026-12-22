@@ -5,6 +5,7 @@ const Header = ({
   employees,
   onEmployeeChange,
   activePage,
+  onLogout,
 }) => {
   const currentDate = new Date().toLocaleDateString("en-US", {
     weekday: "long",
@@ -52,6 +53,14 @@ const Header = ({
         </div>
 
         <div className={styles.userAvatar}>{initials}</div>
+
+        <button
+          className={styles.logoutButton}
+          onClick={onLogout}
+          title="Logout"
+        >
+          Logout
+        </button>
       </div>
     </header>
   );
