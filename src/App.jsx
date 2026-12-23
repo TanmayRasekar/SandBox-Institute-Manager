@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import EmployeeSelectionModal from "./components/EmployeeSelectionModal";
 
 import Login from "./components/Login";
-import { loginAdmin, logoutAdmin, getAdminToken } from "./services/api";
+import {
+  loginAdmin,
+  logoutAdmin,
+  getAdminToken,
+  getLoggedInAdmin,
+} from "./services/api";
 
 import Sidebar from "./components/Sidebar";
 import Header from "./components/Header";
@@ -92,6 +97,7 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [authReady, setAuthReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [loggedInAdmin, setLoggedInAdmin] = useState(null);
   const [error, setError] = useState("");
   const [updatingStatusId, setUpdatingStatusId] = useState(null);
 
@@ -124,13 +130,21 @@ function App() {
 
   // Admin login
   const handleAdminLogin = async (username, password) => {
-    await loginAdmin(username, password);
+    const result = await loginAdmin(username, password);
 
     try {
       await loadData();
+
+      if (!getAdminToken()) {
+        throw new Error("Unable to establish your admin session.");
+      }
+
+      setLoggedInAdmin(result.admin);
       setIsAuthenticated(true);
     } catch (error) {
       logoutAdmin();
+      setLoggedInAdmin(null);
+      setIsAuthenticated(false);
       throw error;
     }
   };
@@ -141,6 +155,7 @@ function App() {
 
     setIsAuthenticated(false);
     setCurrentEmployee(null);
+    setLoggedInAdmin(null);
     setEmployeeConfirmed(false);
     setEnquiries([]);
     setEmployees(fallbackEmployees);
@@ -170,9 +185,16 @@ function App() {
 
       try {
         await loadData();
+
+        if (!getAdminToken()) {
+          throw new Error("Session expired.");
+        }
+
+        setLoggedInAdmin(getLoggedInAdmin());
         setIsAuthenticated(true);
       } catch (error) {
         logoutAdmin();
+        setLoggedInAdmin(null);
         setIsAuthenticated(false);
       } finally {
         setAuthReady(true);
@@ -185,6 +207,7 @@ function App() {
   // Handle expired sessions
   useEffect(() => {
     const handleSessionExpired = () => {
+      setLoggedInAdmin(null);
       logoutAdmin();
       setIsAuthenticated(false);
       setCurrentEmployee(null);
@@ -502,6 +525,7 @@ function App() {
             onEmployeeChange={handleEmployeeChange}
             activePage={activePage}
             onLogout={handleAdminLogout}
+            loggedInAdmin={loggedInAdmin}
           />
         )}
 

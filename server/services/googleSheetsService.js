@@ -33,4 +33,26 @@ async function callGoogleScript(action, data = {}) {
   }
 }
 
-module.exports = { callGoogleScript };
+async function getAdminByUsername(username) {
+  return callGoogleScript("getAdminByUsername", {
+    username,
+  });
+}
+
+async function getAdmins() {
+  return callGoogleScript("getAdmins");
+}
+
+async function updateAdminPassword(adminId, passwordHash) {
+  return callGoogleScript("updateAdminPassword", {
+    adminId,
+    passwordHash,
+  });
+}
+
+module.exports = {
+  callGoogleScript,
+  getAdminByUsername,
+  getAdmins,
+  updateAdminPassword,
+};

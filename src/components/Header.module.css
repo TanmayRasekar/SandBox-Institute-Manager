@@ -117,3 +117,66 @@
 .logoutButton:hover {
   background: #fef2f2;
 }
+
+.adminIdentity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-left: 14px;
+  border-left: 1px solid #e4e7eb;
+}
+
+.adminAvatar {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ede9fe;
+  color: #5b21b6;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.adminInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.adminInfo span {
+  font-size: 10px;
+  color: #87919e;
+}
+
+.adminInfo strong {
+  font-size: 12px;
+  color: #17212b;
+  font-weight: 600;
+}
+
+@media (max-width: 900px) {
+  .dashboardHeader {
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+
+  .headerActions {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 600px) {
+  .adminInfo {
+    display: none;
+  }
+
+  .adminIdentity {
+    padding-left: 8px;
+  }
+
+  .headerActions {
+    gap: 9px;
+  }
+}

@@ -6,6 +6,7 @@ const Header = ({
   onEmployeeChange,
   activePage,
   onLogout,
+  loggedInAdmin,
 }) => {
   const currentDate = new Date().toLocaleDateString("en-US", {
     weekday: "long",
@@ -18,6 +19,10 @@ const Header = ({
     .split(" ")
     .map((word) => word[0])
     .join("");
+
+  const adminInitials = loggedInAdmin?.username
+    ? loggedInAdmin.username.slice(0, 2).toUpperCase()
+    : "AD";
 
   return (
     <header className={styles.dashboardHeader}>
@@ -50,6 +55,15 @@ const Header = ({
               </option>
             ))}
           </select>
+        </div>
+
+        <div className={styles.adminIdentity}>
+          <div className={styles.adminAvatar}>{adminInitials}</div>
+
+          <div className={styles.adminInfo}>
+            <span>Logged in as</span>
+            <strong>{loggedInAdmin?.username || "Admin"}</strong>
+          </div>
         </div>
 
         <div className={styles.userAvatar}>{initials}</div>

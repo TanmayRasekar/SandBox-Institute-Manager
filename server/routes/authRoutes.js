@@ -1,11 +1,17 @@
 const express = require("express");
 const rateLimit = require("express-rate-limit");
 
-const { login } = require("../controllers/authController");
+const {
+  login,
+  listAdmins,
+  changePassword,
+  resetAdminPassword,
+} = require("../controllers/authController");
+
+const authenticateToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
 
-// Limit repeated login attempts
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -18,5 +24,12 @@ const loginLimiter = rateLimit({
 });
 
 router.post("/login", loginLimiter, login);
+
+// All routes below require authentication.
+router.use(authenticateToken);
+
+router.get("/admins", listAdmins);
+router.put("/change-password", changePassword);
+router.put("/reset-password", resetAdminPassword);
 
 module.exports = router;

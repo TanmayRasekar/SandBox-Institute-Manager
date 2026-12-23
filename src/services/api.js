@@ -21,16 +21,27 @@ export async function loginAdmin(username, password) {
   }
 
   sessionStorage.setItem("adminToken", result.token);
+  sessionStorage.setItem("adminUser", JSON.stringify(result.admin));
 
   return result;
 }
 
 export function logoutAdmin() {
   sessionStorage.removeItem("adminToken");
+  sessionStorage.removeItem("adminUser");
 }
 
 export function getAdminToken() {
   return sessionStorage.getItem("adminToken");
+}
+
+export function getLoggedInAdmin() {
+  try {
+    const admin = sessionStorage.getItem("adminUser");
+    return admin ? JSON.parse(admin) : null;
+  } catch {
+    return null;
+  }
 }
 
 // ==========================================
@@ -73,6 +84,40 @@ async function request(endpoint, options = {}) {
     console.error("API Error:", error.message);
     throw error;
   }
+}
+
+// ==========================================
+// ADMIN MANAGEMENT
+// ==========================================
+
+export async function getAdmins() {
+  const result = await request("/auth/admins");
+  return result.admins;
+}
+
+export async function changeAdminPassword(currentPassword, newPassword) {
+  return request("/auth/change-password", {
+    method: "PUT",
+    body: JSON.stringify({
+      currentPassword,
+      newPassword,
+    }),
+  });
+}
+
+export async function resetAdminPassword(
+  currentPassword,
+  targetAdminId,
+  newPassword,
+) {
+  return request("/auth/reset-password", {
+    method: "PUT",
+    body: JSON.stringify({
+      currentPassword,
+      targetAdminId,
+      newPassword,
+    }),
+  });
 }
 
 // ==========================================
