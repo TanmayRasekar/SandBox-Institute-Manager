@@ -13,14 +13,18 @@ const authRoutes = require("./routes/authRoutes");
 const authenticateToken = require("./middleware/authMiddleware");
 
 const app = express();
+app.set("trust proxy", 1);
 const PORT = process.env.PORT || 3000;
 
 // MIDDLEWARE
-app.use(
-  cors({
-    origin: ["http://localhost:5173", process.env.FRONTEND_URL].filter(Boolean),
-  }),
-);
+const corsOptions = {
+  origin: ["http://localhost:5173", process.env.FRONTEND_URL].filter(Boolean),
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+};
+
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
 
 app.use(express.json());
 

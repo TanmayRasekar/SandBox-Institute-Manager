@@ -17,6 +17,10 @@ const loginLimiter = rateLimit({
   max: 10,
   standardHeaders: true,
   legacyHeaders: false,
+
+  // Never rate-limit CORS preflight requests.
+  skip: (req) => req.method === "OPTIONS",
+
   message: {
     success: false,
     message: "Too many login attempts. Try again after 15 minutes.",
